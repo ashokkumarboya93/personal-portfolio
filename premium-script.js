@@ -379,13 +379,18 @@ if (contactForm) {
             return;
         }
 
-        // Show loading state
+        // Show loading state with helpful message
         btnText.textContent = 'Sending...';
         btnIcon.className = 'fas fa-spinner fa-spin';
         btn.disabled = true;
-        feedback.style.display = 'none';
+        showFeedback(feedback, 'Please wait, this may take up to 30 seconds on first load...', 'info');
+        feedback.style.display = 'block';
 
         try {
+            // Create timeout controller (60 seconds for free tier wake-up)
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 60000);
+
             const response = await fetch('/api/contact', {
                 method: 'POST',
                 headers: {
@@ -396,9 +401,11 @@ if (contactForm) {
                     email,
                     subject,
                     message
-                })
+                }),
+                signal: controller.signal
             });
 
+            clearTimeout(timeoutId);
             const data = await response.json();
 
             if (response.ok && data.success) {
@@ -425,7 +432,12 @@ if (contactForm) {
             btnText.textContent = 'Try Again';
             btnIcon.className = 'fas fa-exclamation-circle';
             btn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-            showFeedback(feedback, error.message || 'Failed to send message. Please try again or email directly.', 'error');
+
+            let errorMsg = 'Failed to send message. Please try again or email directly at ashokkumarboya93@gmail.com';
+            if (error.name === 'AbortError') {
+                errorMsg = 'Request timed out. Please try again.';
+            }
+            showFeedback(feedback, error.message || errorMsg, 'error');
             btn.disabled = false;
 
             // Reset button after 3 seconds
