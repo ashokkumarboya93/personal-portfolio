@@ -346,10 +346,12 @@ class NavbarScroll {
 }
 
 // ============================================
-// CONTACT FORM - Server API with Nodemailer
+// CONTACT FORM - Using Formspree (Fast & Free)
 // ============================================
 
-// Form Handling - Contact Form Submission
+// Formspree endpoint
+const FORMSPREE_URL = 'https://formspree.io/f/mldqpgyb';
+
 const contactForm = document.getElementById('contactForm');
 if (contactForm) {
     contactForm.addEventListener('submit', async (e) => {
@@ -360,11 +362,11 @@ if (contactForm) {
         const btnIcon = document.getElementById('btnIcon');
         const feedback = document.getElementById('formFeedback');
 
-        // Get form values
-        const name = document.getElementById('contactName').value.trim();
-        const email = document.getElementById('contactEmail').value.trim();
-        const subject = document.getElementById('contactSubject')?.value.trim() || 'General Inquiry';
-        const message = document.getElementById('contactMessage').value.trim();
+        // Get form data
+        const formData = new FormData(contactForm);
+        const name = formData.get('name');
+        const email = formData.get('email');
+        const message = formData.get('message');
 
         // Validate
         if (!name || !email || !message) {
@@ -379,36 +381,22 @@ if (contactForm) {
             return;
         }
 
-        // Show loading state with helpful message
+        // Show loading state
         btnText.textContent = 'Sending...';
         btnIcon.className = 'fas fa-spinner fa-spin';
         btn.disabled = true;
-        showFeedback(feedback, 'Please wait, this may take up to 30 seconds on first load...', 'info');
-        feedback.style.display = 'block';
+        feedback.style.display = 'none';
 
         try {
-            // Create timeout controller (60 seconds for free tier wake-up)
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 60000);
-
-            const response = await fetch('/api/contact', {
+            const response = await fetch(FORMSPREE_URL, {
                 method: 'POST',
+                body: formData,
                 headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    name,
-                    email,
-                    subject,
-                    message
-                }),
-                signal: controller.signal
+                    'Accept': 'application/json'
+                }
             });
 
-            clearTimeout(timeoutId);
-            const data = await response.json();
-
-            if (response.ok && data.success) {
+            if (response.ok) {
                 // Success
                 btnText.textContent = 'Sent Successfully!';
                 btnIcon.className = 'fas fa-check';
@@ -424,7 +412,8 @@ if (contactForm) {
                     btn.disabled = false;
                 }, 3000);
             } else {
-                throw new Error(data.message || 'Failed to send message');
+                const data = await response.json();
+                throw new Error(data.error || 'Failed to send message');
             }
 
         } catch (error) {
@@ -432,12 +421,7 @@ if (contactForm) {
             btnText.textContent = 'Try Again';
             btnIcon.className = 'fas fa-exclamation-circle';
             btn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-
-            let errorMsg = 'Failed to send message. Please try again or email directly at ashokkumarboya93@gmail.com';
-            if (error.name === 'AbortError') {
-                errorMsg = 'Request timed out. Please try again.';
-            }
-            showFeedback(feedback, error.message || errorMsg, 'error');
+            showFeedback(feedback, 'Failed to send message. Please email directly at ashokkumarboya93@gmail.com', 'error');
             btn.disabled = false;
 
             // Reset button after 3 seconds
